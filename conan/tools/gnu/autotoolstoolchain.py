@@ -9,6 +9,7 @@ from conan.tools.build.cross_building import cross_building
 from conan.tools.build.flags import architecture_flag, architecture_link_flag, build_type_flags, cppstd_flag, \
     build_type_link_flags, libcxx_flags, cstd_flag, llvm_clang_front, threads_flags
 from conan.tools.env import Environment, VirtualBuildEnv
+from conan.tools.gnu.arm64ec_nm import arm64ec_nm, generate_arm64ec_nm, is_msvc_arm64ec
 from conan.tools.gnu.get_gnu_triplet import _get_gnu_triplet
 from conan.tools.intel import IntelCC
 from conan.tools.intel.intel_cc import intel_cc_compilers
@@ -335,6 +336,9 @@ class AutotoolsToolchain:
         env.prepend_path("PKG_CONFIG_PATH", self._conanfile.generators_folder)
         # Objective C/C++
         self._include_obj_arc_flags(env)
+        # libtool cannot read the ARM64EC symbols of "dumpbin -symbols"
+        if is_msvc_arm64ec(self._conanfile):
+            env.define("NM", arm64ec_nm(self._conanfile))
         # Issue related: https://github.com/conan-io/conan/issues/15486
         if self._is_cross_building and self._conanfile.conf_build:
             compilers_build_mapping = (
@@ -355,6 +359,7 @@ class AutotoolsToolchain:
         env = env or self.environment()
         env = env.vars(self._conanfile, scope=scope)
         env.save_script("conanautotoolstoolchain")
+        generate_arm64ec_nm(self._conanfile)
         self.generate_args()
         VCVars(self._conanfile).generate(scope=scope)
         if self._conanfile.settings.get_safe("compiler") == "intel-cc":

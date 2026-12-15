@@ -10,6 +10,7 @@ from conan.tools.build.flags import architecture_flag, architecture_link_flag, b
     build_type_link_flags, \
     libcxx_flags, llvm_clang_front, threads_flags
 from conan.tools.env import Environment, VirtualBuildEnv
+from conan.tools.gnu.arm64ec_nm import arm64ec_nm, generate_arm64ec_nm, is_msvc_arm64ec
 from conan.tools.gnu.get_gnu_triplet import _get_gnu_triplet
 from conan.tools.intel import IntelCC
 from conan.tools.intel.intel_cc import intel_cc_compilers
@@ -245,6 +246,9 @@ class GnuToolchain:
                                   "OBJDUMP": ":",
                                   "RANLIB": ":",
                                   "STRIP": ":"}
+                # libtool cannot read the ARM64EC symbols of "dumpbin -symbols"
+                if is_msvc_arm64ec(self._conanfile):
+                    extra_env_vars["NM"] = arm64ec_nm(self._conanfile)
             # Default compilers for intel-cc
             else:
                 intel_compilers = intel_cc_compilers(self._conanfile)
@@ -418,6 +422,7 @@ class GnuToolchain:
         # Composing both environments. User extra_env definitions has precedence
         env_vars = self._environment.vars(self._conanfile)
         env_vars.save_script(GnuToolchain.script_name)
+        generate_arm64ec_nm(self._conanfile)
         # Converts all the arguments into strings
         args = {
             "configure_args": cmd_args_to_string(self._dict_to_list(self.configure_args)),
